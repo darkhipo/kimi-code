@@ -77,6 +77,32 @@ export function validateConfigTomlV2(
     }
   }
 
+  const providerIds = new Set(
+    isPlainObject(transformed['providers']) ? Object.keys(transformed['providers']) : [],
+  );
+  const models = isPlainObject(transformed['models']) ? transformed['models'] : {};
+  for (const [alias, model] of Object.entries(models)) {
+    if (!isPlainObject(model)) continue;
+    const provider = model['provider'];
+    if (typeof provider === 'string' && provider.length > 0 && !providerIds.has(provider)) {
+      issues.push({
+        path: ['models', alias, 'provider'],
+        message: `Provider "${provider}" referenced by model "${alias}" is not configured.`,
+      });
+    }
+  }
+  const defaultModel = transformed['defaultModel'];
+  if (
+    typeof defaultModel === 'string' &&
+    defaultModel.length > 0 &&
+    !(defaultModel in models)
+  ) {
+    issues.push({
+      path: ['defaultModel'],
+      message: `Default model "${defaultModel}" is not configured.`,
+    });
+  }
+
   if (issues.length > 0) throw new V2ConfigValidationError(issues);
 
   const warnings: string[] = [];

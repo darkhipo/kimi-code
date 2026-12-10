@@ -457,4 +457,50 @@ max_retries_per_step = 3
     expect(code).toBe(0);
     expect(stdout.join('')).not.toContain('KIMI_LOOP_MAX_RETRIES_PER_STEP');
   });
+
+  it('rejects a model whose provider is not configured', async () => {
+    await writeFile(
+      join(dir, 'config.toml'),
+      `
+default_model = "kimi-code/k3.1-pro"
+
+[models."kimi-code/k3.1-pro"]
+provider = "test-capture"
+model = "k3.1-pro"
+max_context_size = 1048576
+`,
+      'utf-8',
+    );
+    const { deps, stderr } = makeDeps();
+
+    const code = await handleDoctor(deps, { target: 'config' });
+
+    expect(code).toBe(1);
+    expect(stderr.join('')).toContain(
+      'Provider "test-capture" referenced by model "kimi-code/k3.1-pro" is not configured.',
+    );
+  });
+
+  it('rejects a default_model alias that is not configured', async () => {
+    await writeFile(
+      join(dir, 'config.toml'),
+      `
+default_model = "missing-model"
+
+[providers.kimi]
+type = "kimi"
+
+[models.kimi]
+provider = "kimi"
+model = "kimi"
+`,
+      'utf-8',
+    );
+    const { deps, stderr } = makeDeps();
+
+    const code = await handleDoctor(deps, { target: 'config' });
+
+    expect(code).toBe(1);
+    expect(stderr.join('')).toContain('Default model "missing-model" is not configured.');
+  });
 });
